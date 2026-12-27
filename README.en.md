@@ -1,8 +1,12 @@
-# <img src="docs/logo.svg" width="28" height="28" align="top" alt="" /> magpie-gemini-web
+# <img src="docs/logo.svg" width="28" height="28" align="top" alt="" /> magpie-gemini-web-bridge
 
-[![npm version](https://img.shields.io/npm/v/magpie-gemini-web?style=flat-square&logo=npm&color=4f46e5)](https://www.npmjs.com/package/magpie-gemini-web) [![npm downloads](https://img.shields.io/npm/dw/magpie-gemini-web?style=flat-square&color=06b6d4)](https://www.npmjs.com/package/magpie-gemini-web) [![Magpie Plugin](https://img.shields.io/badge/Magpie-Plugin-3b82f6?style=flat-square)](https://usemagpie.ai/) [![Node.js >= 22](https://img.shields.io/badge/node-%3E%3D22-8b5cf6?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/) [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-6366f1?style=flat-square)](https://github.com/501NoClue/magpie-gemini-web) [![License: MIT](https://img.shields.io/badge/license-MIT-10b981?style=flat-square)](LICENSE)
+[![npm version](https://img.shields.io/npm/v/magpie-gemini-web-bridge?style=flat-square&logo=npm&color=4f46e5)](https://www.npmjs.com/package/magpie-gemini-web-bridge) [![npm downloads](https://img.shields.io/npm/dw/magpie-gemini-web-bridge?style=flat-square&color=06b6d4)](https://www.npmjs.com/package/magpie-gemini-web-bridge) [![Magpie Plugin](https://img.shields.io/badge/Magpie-Plugin-3b82f6?style=flat-square)](https://usemagpie.ai/) [![Node.js >= 22](https://img.shields.io/badge/node-%3E%3D22-8b5cf6?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/) [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-6366f1?style=flat-square)](https://github.com/501NoClue/magpie-gemini-web) [![License: MIT](https://img.shields.io/badge/license-MIT-10b981?style=flat-square)](LICENSE)
 
 [中文](README.md) | English | [Contributing & issue guide](CONTRIBUTING.md)
+
+> **About this project (fork notice):** This repository is a third-party fork of [501NoClue/magpie-gemini-web](https://github.com/501NoClue/magpie-gemini-web) under the MIT license. Copyright in the original code, documentation and design belongs to the upstream authors and contributors. This fork only fixes issues on top of it (see the changes below) and is published under its own npm package name **`magpie-gemini-web-bridge`** so it is distinct from — and can be installed alongside — the upstream package. It does not represent upstream and does not imply upstream endorsement; if you do not need these fixes, please prefer and support [upstream](https://github.com/501NoClue/magpie-gemini-web).
+>
+> **Changes in this fork (0.21.11):** fixes signed-in Gemini Web accounts whose Google account language is not the default English (for example English (UK)) being reported as "Cookie expired / redirected to the sign-in page" because Google answers the `/app` probe with a same-host redirect such as `/app?hl=en-GB`. The plugin and backend (`4.37.0-hlfix.1`) now follow `gemini.google.com` same-host redirects while cross-host redirects (sign-in page, captcha page) remain errors. The package name changed from `magpie-gemini-web` to `magpie-gemini-web-bridge`; the local data directory keeps the old `magpie-gemini-web` name so existing accounts and configuration keep working.
 
 Use **Google AI Studio** and **Gemini on the web** through your Google account in [Magpie](https://usemagpie.ai/). [Agent2API](https://github.com/aimod-cc/Agent2API) can load the same plugin. The plugin runs [AIStudio2API](https://github.com/Mag1cFall/AIStudio2API) and [gemini-web2api-go](https://github.com/zexadev/gemini-web2api-go) locally, providing chat, native function calling, Nano Banana image generation, and Deep Research through OpenAI-compatible and Gemini APIs.
 
@@ -29,7 +33,7 @@ The plugin provides two independent providers that can be used individually or t
 
 ## Quick Start
 
-Install **magpie-gemini-web** from the Magpie plugin market, then sign in to either (or both) providers below. By default, the plugin downloads the backend, verifies its SHA-256 checksum, and runs it in the background, with no Go installation required. AI Studio automatically follows official stable releases by default. You can disable automatic updates, select your own executable or connect an independent service.
+Install **magpie-gemini-web-bridge** (the npm package name; the upstream npm package is still `magpie-gemini-web`) from the Magpie plugin market, then sign in to either (or both) providers below. By default, the plugin downloads the backend, verifies its SHA-256 checksum, and runs it in the background, with no Go installation required. AI Studio automatically follows official stable releases by default. You can disable automatic updates, select your own executable or connect an independent service.
 
 ### Option 1: Google AI Studio (`ai-studio`)
 
@@ -86,7 +90,7 @@ For an independently running service, choose **Connect an existing AIStudio2API 
 
 ### Using it in Agent2API
 
-[Agent2API](https://github.com/aimod-cc/Agent2API) can load this plugin alongside other Magpie / OpenCode plugins. Install `magpie-gemini-web` from its plugin catalog and follow the sign-in steps above. Models come from the local Google AI Studio and Gemini Web backends.
+[Agent2API](https://github.com/aimod-cc/Agent2API) can load this plugin alongside other Magpie / OpenCode plugins. Install `magpie-gemini-web-bridge` from its plugin catalog and follow the sign-in steps above. Models come from the local Google AI Studio and Gemini Web backends.
 
 - Both providers list their login methods. When the local service is stopped, it starts once you begin sign-in.
 - To connect a backend you already run, enter its API key in the password field.
@@ -136,18 +140,18 @@ Tool calling and image input are enabled by default. Configure plugin options vi
 
 ```bash
 # Turn image input off only for Gemini Web, keeping it on for AI Studio
-magpie plugin options magpie-gemini-web '{"allowImages":false,"studio":{"allowImages":true}}'
+magpie plugin options magpie-gemini-web-bridge '{"allowImages":false,"studio":{"allowImages":true}}'
 
 # Turn image input off for AI Studio
-magpie plugin options magpie-gemini-web '{"studio":{"allowImages":false}}'
+magpie plugin options magpie-gemini-web-bridge '{"studio":{"allowImages":false}}'
 
 # Configure a proxy for AI Studio
-magpie plugin options magpie-gemini-web '{"studio":{"proxy":"http://127.0.0.1:7890"}}'
+magpie plugin options magpie-gemini-web-bridge '{"studio":{"proxy":"http://127.0.0.1:7890"}}'
 ```
 
 > **Windows PowerShell**: `magpie` runs the `magpie.cmd` wrapper, which loses the double quotes inside the JSON when it passes the arguments on. Call the program behind it directly instead: it is in the same folder as `magpie.cmd` (which `where.exe magpie` finds), named something like `magpie-windows-amd64.exe`, and Magpie's Settings > Command line shows it too. How to write it depends on the PowerShell version (`$PSVersionTable.PSVersion` shows it):
-> - PowerShell 7.3 or later, default settings: `& "<full path to the program>" plugin options magpie-gemini-web '{"allowImages":true}'`
-> - Windows PowerShell 5.1 (built into Windows): it doesn't escape the double quotes in an argument for you, so write them as `\"`: `& "<full path to the program>" plugin options magpie-gemini-web '{\"allowImages\":true}'`
+> - PowerShell 7.3 or later, default settings: `& "<full path to the program>" plugin options magpie-gemini-web-bridge '{"allowImages":true}'`
+> - Windows PowerShell 5.1 (built into Windows): it doesn't escape the double quotes in an argument for you, so write them as `\"`: `& "<full path to the program>" plugin options magpie-gemini-web-bridge '{\"allowImages\":true}'`
 
 | Option | Default | Scope | Description |
 | :--- | :--- | :--- | :--- |
@@ -229,7 +233,7 @@ When a plugin error asks you to run a command, it includes the full ready-to-cop
 
 **Security & data directories:**
 - Both backends listen on `127.0.0.1` only. Cookies and sessions remain on your machine; Magpie stores only a locally generated API key.
-- **Gemini Web data directory:** `~/.local/share/magpie-gemini-web` (override with `GEMINI_WEB_DATA_DIR`), logs at `backend.log`. Supports macOS, Linux, and Windows (x64 / arm64).
+- **Gemini Web data directory:** `~/.local/share/magpie-gemini-web` (the internal directory keeps the previous package name so existing accounts and configuration keep working; override with `GEMINI_WEB_DATA_DIR`), logs at `backend.log`. Supports macOS, Linux, and Windows (x64 / arm64).
 - **AI Studio data directory:** `~/.local/share/magpie-ai-studio` (override with `AI_STUDIO_DATA_DIR`), logs at `backend.log` (rotated on next start after exceeding 10 MB). Uses port 2048 by default (or picks a free port and saves it in `config.json`). Supports macOS, Linux (x64 / arm64), and Windows x64.
 - **Uninstalling & cleaning downloaded assets:** Removing the plugin in Magpie (or running `npm run studio:clean` / `npm run backend:clean`) stops plugin-managed services and removes their downloaded binaries and archives. **User-managed AIStudio2API processes, executables and data directories are preserved**, for the user to stop and clean.
   - `auth/`, `gemini.db`, `config.json`, `.env`, and `secrets.json` are kept so reinstalling the plugin or sending a new request restores the backend on demand without signing in or importing cookies again; to prevent automatic reinstallation permanently, remove the sign-in in Magpie or delete `config.json` / `secrets.json`.
@@ -288,7 +292,7 @@ When running Magpie inside a Docker container or on a headless remote server:
 
 ## License
 
-MIT. The upstream `gemini-web2api-go` project is also MIT (see `LICENSE-UPSTREAM`).
+MIT (see `LICENSE`). This repository is a fork of [501NoClue/magpie-gemini-web](https://github.com/501NoClue/magpie-gemini-web), also released under MIT, with copyright held by its authors and contributors. The project also includes or depends on two upstream MIT projects: `gemini-web2api-go` (see `LICENSE-UPSTREAM`) and [AIStudio2API](https://github.com/Mag1cFall/AIStudio2API) (© Mag1cFall, see `LICENSE-AISTUDIO`). MIT permits modification, renaming and redistribution provided the copyright and permission notices are retained; all three license files ship in this repository and in the npm package. If the original author prefers a different name or attribution, please open an issue and we will adjust it.
 
 ---
 

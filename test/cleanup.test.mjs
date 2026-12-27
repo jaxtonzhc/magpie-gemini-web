@@ -230,13 +230,13 @@ describe('Automatic & Manual Cleanup of Downloaded Assets', () => {
 
     // Installed via npm spec
     fs.writeFileSync(path.join(magpieDir, 'plugins.json'), JSON.stringify({
-      plugins: [{ spec: 'magpie-gemini-web@0.9.0' }]
+      plugins: [{ spec: 'magpie-gemini-web-bridge@0.9.0' }]
     }));
     assert.equal(isPluginInMagpie(magpieDir), true);
 
     // Disabled via UI toggle ("off": true) -> still true!
     fs.writeFileSync(path.join(magpieDir, 'plugins.json'), JSON.stringify({
-      plugins: [{ spec: 'magpie-gemini-web', off: true }]
+      plugins: [{ spec: 'magpie-gemini-web-bridge', off: true }]
     }));
     assert.equal(isPluginInMagpie(magpieDir), true);
 
@@ -246,10 +246,10 @@ describe('Automatic & Manual Cleanup of Downloaded Assets', () => {
     }));
     assert.equal(isPluginInMagpie(magpieDir, { pluginRoot: path.join(tmpRoot, 'other-root') }), false);
 
-    // Valid local path entry with package.json name === "magpie-gemini-web" -> true!
+    // Valid local path entry with package.json name === "magpie-gemini-web-bridge" -> true!
     const validLocalDir = path.join(tmpRoot, 'local-checkout');
     fs.mkdirSync(validLocalDir, { recursive: true });
-    fs.writeFileSync(path.join(validLocalDir, 'package.json'), JSON.stringify({ name: 'magpie-gemini-web' }));
+    fs.writeFileSync(path.join(validLocalDir, 'package.json'), JSON.stringify({ name: 'magpie-gemini-web-bridge' }));
     fs.writeFileSync(path.join(magpieDir, 'plugins.json'), JSON.stringify({
       plugins: [{ spec: validLocalDir }]
     }));
@@ -270,7 +270,7 @@ describe('Automatic & Manual Cleanup of Downloaded Assets', () => {
 
     fs.mkdirSync(magpieDir, { recursive: true });
     fs.writeFileSync(path.join(magpieDir, 'plugins.json'), JSON.stringify({
-      plugins: [{ spec: 'magpie-gemini-web' }]
+      plugins: [{ spec: 'magpie-gemini-web-bridge' }]
     }));
 
     await configureStudio(studioDir);
@@ -304,7 +304,7 @@ describe('Automatic & Manual Cleanup of Downloaded Assets', () => {
     try {
       // Step 1: User toggles plugin OFF in Magpie ("off": true) -> assets must NOT be deleted
       fs.writeFileSync(path.join(magpieDir, 'plugins.json'), JSON.stringify({
-        plugins: [{ spec: 'magpie-gemini-web', off: true }]
+        plugins: [{ spec: 'magpie-gemini-web-bridge', off: true }]
       }));
       await sleep(300);
       assert.equal(hasStudioAssets(studioDir), true, 'disabling plugin must not delete Studio assets');
@@ -374,7 +374,7 @@ describe('Automatic & Manual Cleanup of Downloaded Assets', () => {
 
     fs.mkdirSync(magpieDir, { recursive: true });
     fs.writeFileSync(path.join(magpieDir, 'plugins.json'), JSON.stringify({
-      plugins: [{ spec: 'magpie-gemini-web' }]
+      plugins: [{ spec: 'magpie-gemini-web-bridge' }]
     }));
 
     const seedAssets = async () => {
@@ -418,7 +418,7 @@ describe('Automatic & Manual Cleanup of Downloaded Assets', () => {
 
       // Reinstall plugin in plugins.json and re-create assets
       fs.writeFileSync(path.join(magpieDir, 'plugins.json'), JSON.stringify({
-        plugins: [{ spec: 'magpie-gemini-web' }]
+        plugins: [{ spec: 'magpie-gemini-web-bridge' }]
       }));
       await seedAssets();
       const rewatched = handle.ensureWatcher();
@@ -563,7 +563,7 @@ describe('Automatic & Manual Cleanup of Downloaded Assets', () => {
     }));
     assert.equal(isPluginInMagpie(magpieDir, { pluginRoot: otherRoot }), true, 'remote release .tgz URL must match');
 
-    // Deleted post-install local .tgz matching magpie-gemini-web must still return true
+    // Deleted post-install local .tgz matching magpie-gemini-web(-bridge) must still return true
     fs.writeFileSync(path.join(magpieDir, 'plugins.json'), JSON.stringify({
       plugins: [{ spec: path.join(tmpRoot, 'deleted-downloads', 'magpie-gemini-web-0.21.8.tgz') }]
     }));
@@ -593,7 +593,7 @@ describe('Automatic & Manual Cleanup of Downloaded Assets', () => {
     // Local file path pointing to .../magpie-gemini-web/index.mjs
     const localCheckout = path.join(tmpRoot, 'local-file-checkout');
     fs.mkdirSync(localCheckout, { recursive: true });
-    fs.writeFileSync(path.join(localCheckout, 'package.json'), JSON.stringify({ name: 'magpie-gemini-web' }));
+    fs.writeFileSync(path.join(localCheckout, 'package.json'), JSON.stringify({ name: 'magpie-gemini-web-bridge' }));
     const entryFile = path.join(localCheckout, 'index.mjs');
     fs.writeFileSync(entryFile, 'export default {};\n');
 
@@ -630,7 +630,7 @@ describe('Automatic & Manual Cleanup of Downloaded Assets', () => {
 
     fs.mkdirSync(magpieDir, { recursive: true });
     const pluginsPath = path.join(magpieDir, 'plugins.json');
-    fs.writeFileSync(pluginsPath, JSON.stringify({ plugins: [{ spec: 'magpie-gemini-web' }] }));
+    fs.writeFileSync(pluginsPath, JSON.stringify({ plugins: [{ spec: 'magpie-gemini-web-bridge' }] }));
 
     await configureStudio(studioDir);
     fs.mkdirSync(path.join(studioDir, 'package'), { recursive: true });
@@ -658,7 +658,7 @@ describe('Automatic & Manual Cleanup of Downloaded Assets', () => {
       // Simulate transient removal during plugin update, then restore well before 450ms confirmDelayMs
       fs.writeFileSync(pluginsPath, JSON.stringify({ plugins: [] }));
       await sleep(120);
-      fs.writeFileSync(pluginsPath, JSON.stringify({ plugins: [{ spec: 'magpie-gemini-web@0.21.8' }] }));
+      fs.writeFileSync(pluginsPath, JSON.stringify({ plugins: [{ spec: 'magpie-gemini-web-bridge@0.21.8' }] }));
 
       // Wait past the confirmation delay and verify assets survive untouched
       await sleep(650);
@@ -685,7 +685,7 @@ describe('Automatic & Manual Cleanup of Downloaded Assets', () => {
     const pidFile = path.join(tmpRoot, 'watcher-pid-reuse.pid');
 
     fs.mkdirSync(magpieDir, { recursive: true });
-    fs.writeFileSync(path.join(magpieDir, 'plugins.json'), JSON.stringify({ plugins: [{ spec: 'magpie-gemini-web' }] }));
+    fs.writeFileSync(path.join(magpieDir, 'plugins.json'), JSON.stringify({ plugins: [{ spec: 'magpie-gemini-web-bridge' }] }));
     fs.mkdirSync(path.join(webDir, 'bin'), { recursive: true });
     fs.writeFileSync(path.join(webDir, 'bin', process.platform === 'win32' ? 'gemini-web2api-go.exe' : 'gemini-web2api-go'), 'web-bin');
 
@@ -779,7 +779,7 @@ describe('Automatic & Manual Cleanup of Downloaded Assets', () => {
     const claimPath = `${pidFile}.claim`;
 
     fs.mkdirSync(magpieDir, { recursive: true });
-    fs.writeFileSync(path.join(magpieDir, 'plugins.json'), JSON.stringify({ plugins: [{ spec: 'magpie-gemini-web' }] }));
+    fs.writeFileSync(path.join(magpieDir, 'plugins.json'), JSON.stringify({ plugins: [{ spec: 'magpie-gemini-web-bridge' }] }));
     fs.mkdirSync(path.join(webDir, 'bin'), { recursive: true });
     fs.writeFileSync(path.join(webDir, 'bin', process.platform === 'win32' ? 'gemini-web2api-go.exe' : 'gemini-web2api-go'), 'web-bin');
 
@@ -831,7 +831,7 @@ describe('Automatic & Manual Cleanup of Downloaded Assets', () => {
 
     fs.mkdirSync(magpieDir, { recursive: true });
     const pluginsPath = path.join(magpieDir, 'plugins.json');
-    fs.writeFileSync(pluginsPath, JSON.stringify({ plugins: [{ spec: 'magpie-gemini-web' }] }));
+    fs.writeFileSync(pluginsPath, JSON.stringify({ plugins: [{ spec: 'magpie-gemini-web-bridge' }] }));
     fs.mkdirSync(path.join(webDir, 'bin'), { recursive: true });
     fs.writeFileSync(path.join(webDir, 'bin', process.platform === 'win32' ? 'gemini-web2api-go.exe' : 'gemini-web2api-go'), 'web-bin');
     fs.writeFileSync(path.join(webDir, 'config.json'), JSON.stringify({ host: '127.0.0.1', port: await freePort() }));
@@ -895,7 +895,7 @@ describe('Automatic & Manual Cleanup of Downloaded Assets', () => {
 
     fs.mkdirSync(magpieDir, { recursive: true });
     const pluginsPath = path.join(magpieDir, 'plugins.json');
-    fs.writeFileSync(pluginsPath, JSON.stringify({ plugins: [{ spec: 'magpie-gemini-web' }] }));
+    fs.writeFileSync(pluginsPath, JSON.stringify({ plugins: [{ spec: 'magpie-gemini-web-bridge' }] }));
 
     fs.mkdirSync(path.join(webDir, 'bin'), { recursive: true });
     fs.writeFileSync(path.join(webDir, 'bin', process.platform === 'win32' ? 'gemini-web2api-go.exe' : 'gemini-web2api-go'), 'web-bin');
@@ -941,7 +941,7 @@ describe('Automatic & Manual Cleanup of Downloaded Assets', () => {
         Date.now() - spawnedAt < 350,
         'watcher start lookup must not block the parent event loop past confirmDelayMs'
       );
-      fs.writeFileSync(pluginsPath, JSON.stringify({ plugins: [{ spec: 'magpie-gemini-web' }] }));
+      fs.writeFileSync(pluginsPath, JSON.stringify({ plugins: [{ spec: 'magpie-gemini-web-bridge' }] }));
 
       // Wait for immediate worker to finish grace window + exit without deleting assets
       await immExited;

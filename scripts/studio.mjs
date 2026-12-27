@@ -34,7 +34,7 @@ import { proxyLine, orderAccounts } from '../lib/studio.mjs';
 const LOGIN_TIMEOUT_MS = 15 * 60 * 1000;
 
 function printHelp() {
-  console.log(`magpie-gemini-web AI Studio management CLI
+  console.log(`magpie-gemini-web-bridge AI Studio management CLI
 
 Usage:
   node scripts/studio.mjs <command> [options]

@@ -1,6 +1,6 @@
 # 贡献与反馈指南
 
-感谢使用和改进 `magpie-gemini-web`。清晰的报告能显著减少来回确认的时间；中文或英文均可。
+感谢使用和改进 `magpie-gemini-web-bridge`。清晰的报告能显著减少来回确认的时间；中文或英文均可。
 
 > **首先必须明确问题属于哪个 Provider：Gemini Web（`gemini-web`）还是 AI Studio（`ai-studio`）。**两者使用不同后端、登录方式和工具调用实现，不能只写“Gemini 有问题”。可在 Magpie 当前模型名称的 `gemini-web/` 或 `ai-studio/` 前缀中确认；两者都测试过时，请分别列出结果。
 

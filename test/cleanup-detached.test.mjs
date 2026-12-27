@@ -30,7 +30,7 @@ async function waitFor(predicate, timeoutMs = 15000, intervalMs = 40) {
   }
 }
 
-function writePluginsJson(magpieDir, specs = ['magpie-gemini-web']) {
+function writePluginsJson(magpieDir, specs = ['magpie-gemini-web-bridge']) {
   fs.mkdirSync(magpieDir, { recursive: true });
   fs.writeFileSync(
     path.join(magpieDir, 'plugins.json'),
@@ -332,7 +332,7 @@ describe('cleanup-detached watch worker singleton and bounded lifecycle', () => 
     assert.ok(Date.now() - startedAt >= 380, 'worker must not exit prematurely before maxWatchMs');
 
     assert.equal(hasBackendAssets(fx.webDir), true, 'bounded exit must not delete downloaded assets');
-    assert.deepEqual(readJsonFile(path.join(fx.magpieDir, 'plugins.json'))?.plugins, [{ spec: 'magpie-gemini-web' }]);
+    assert.deepEqual(readJsonFile(path.join(fx.magpieDir, 'plugins.json'))?.plugins, [{ spec: 'magpie-gemini-web-bridge' }]);
     assert.equal(fs.existsSync(`${fx.pidFile}.worker`), false, 'worker lock must be released on exit');
     assert.equal(fs.existsSync(fx.pidFile), false, 'worker must not leave a pidFile behind');
   });
