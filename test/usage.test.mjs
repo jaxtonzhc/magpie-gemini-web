@@ -381,6 +381,39 @@ describe('28. Gemini usage limits', () => {
     await assert.rejects(accountUsage({ cookie: 'c1', pooled: 0 }, { fetchFn: fakeFetch({ c1: 500 }) }), /HTTP 500/);
   });
 
+  it('follows a same-site locale redirect instead of calling the cookie expired', async () => {
+    // Google answers /app with a 302 to /app?hl=en-GB for some signed-in accounts; the
+    // browser follows it and so must the plugin's own reads.
+    const calls = [];
+    const fetchFn = async (url, init) => {
+      calls.push({ url, init });
+      if (url === 'https://gemini.google.com/app') {
+        return new Response('', { status: 302, headers: { location: 'https://gemini.google.com/app?hl=en-GB' } });
+      }
+      if (url === 'https://gemini.google.com/app?hl=en-GB') {
+        return new Response('<script>window.WIZ_global_data = {"oPEP7c":"uk@gmail.com","qwAQke":"BardChatUi"};</script>', { status: 200 });
+      }
+      return new Response('', { status: 500 });
+    };
+    assert.equal(await accountEmail({ id: 103, cookie: 'c3', pooled: 0 }, { fetchFn }), 'uk@gmail.com');
+    assert.deepEqual(calls.map(c => c.url), ['https://gemini.google.com/app', 'https://gemini.google.com/app?hl=en-GB']);
+    assert.equal(calls[1].init.redirect, 'manual');
+    assert.equal(calls[1].init.headers.Cookie, 'c3');
+
+    // Sign-in page, another host and a 3xx without Location stay an expired cookie.
+    const login = async () => new Response('', { status: 302, headers: { location: 'https://accounts.google.com/ServiceLogin?continue=x' } });
+    await assert.rejects(accountEmail({ id: 104, cookie: 'c4', pooled: 0 }, { fetchFn: login }), /Cookie 已失效/);
+    const noLocation = async () => new Response('', { status: 302 });
+    await assert.rejects(accountEmail({ id: 105, cookie: 'c5', pooled: 0 }, { fetchFn: noLocation }), /Cookie 已失效/);
+
+    // A same-site redirect loop stops at the hop cap and is still reported as expired.
+    let hops = 0;
+    const targets = ['/app?hl=en-GB', '/app'];
+    const loop = async () => new Response('', { status: 302, headers: { location: targets[hops++ % 2] } });
+    await assert.rejects(accountEmail({ id: 106, cookie: 'c6', pooled: 0 }, { fetchFn: loop }), /Cookie 已失效/);
+    assert.equal(hops, 5);
+  });
+
   it('reads the account email from the app page and keeps it', async () => {
     const calls = [];
     const fetchFn = fakeFetch({ c1: reply(0, 0) }, calls, { c1: 'a@gmail.com' });

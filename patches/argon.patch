@@ -69,6 +69,147 @@ index d1382a5..dfe085f 100644
      ],
    },
    {
+diff --git a/internal/app/app_redirect_test.go b/internal/app/app_redirect_test.go
+new file mode 100644
+index 0000000..619b393
+--- /dev/null
++++ b/internal/app/app_redirect_test.go
+@@ -0,0 +1,135 @@
++package app
++
++import (
++	"net/http"
++	"net/url"
++	"strings"
++	"testing"
++)
++
++// 有些已登录账号（账号语言不是默认英文时）访问 /app 会被 Google 302 到
++// /app?hl=en-GB 这种同站地址；浏览器会跟随，抓 /app 也要跟随，否则会把有效
++// cookie 误判成“被重定向到登录页”。
++func TestFetchAppPageFollowsSameHostLocaleRedirect(t *testing.T) {
++	var got []string
++	get := func(pageURL string, headers map[string]string, proxyURL string) (int, string, []byte, error) {
++		got = append(got, pageURL)
++		switch pageURL {
++		case "https://gemini.google.com/app":
++			return http.StatusFound, "https://gemini.google.com/app?hl=en-GB", nil, nil
++		case "https://gemini.google.com/app?hl=en-GB":
++			return http.StatusOK, "", []byte(`<html>"SNlM0e":"tok:1"</html>`), nil
++		}
++		t.Errorf("unexpected request: %s", pageURL)
++		return http.StatusInternalServerError, "", nil, nil
++	}
++	body, err := fetchAppPageFrom("https://gemini.google.com/app", map[string]string{"Cookie": "SID=x"}, "SID=x", "", get)
++	if err != nil {
++		t.Fatalf("同站跳转应被跟随: %v", err)
++	}
++	if !strings.Contains(string(body), "SNlM0e") {
++		t.Fatalf("应返回跳转后的页面, got %q", body)
++	}
++	if len(got) != 2 || got[0] != "https://gemini.google.com/app" || got[1] != "https://gemini.google.com/app?hl=en-GB" {
++		t.Fatalf("请求序列不对: %v", got)
++	}
++}
++
++func TestFetchAppPageFollowsRelativeAndMultiAccountRedirect(t *testing.T) {
++	var got []string
++	get := func(pageURL string, headers map[string]string, proxyURL string) (int, string, []byte, error) {
++		got = append(got, pageURL)
++		switch pageURL {
++		case "https://gemini.google.com/u/1/app":
++			return http.StatusFound, "/u/1/app?hl=zh-CN", nil, nil
++		case "https://gemini.google.com/u/1/app?hl=zh-CN":
++			return http.StatusOK, "", []byte("ok"), nil
++		}
++		t.Errorf("unexpected request: %s", pageURL)
++		return http.StatusInternalServerError, "", nil, nil
++	}
++	body, err := fetchAppPageFrom("https://gemini.google.com/u/1/app", map[string]string{"Cookie": "SID=x"}, "SID=x", "", get)
++	if err != nil {
++		t.Fatalf("相对同站跳转应被跟随: %v", err)
++	}
++	if string(body) != "ok" || len(got) != 2 {
++		t.Fatalf("body=%q got=%v", body, got)
++	}
++}
++
++// 跳 accounts.google.com 是登录态没了，跳 www.google.com/sorry 是出口被限流，
++// 两者都是跨站，不能被当成同站跳转跟过去。
++func TestFetchAppPageKeepsCrossHostRedirectAsError(t *testing.T) {
++	cases := []struct {
++		name     string
++		location string
++		cookie   string
++		want     string
++	}{
++		{"登录页", "https://accounts.google.com/ServiceLogin?continue=x", "SAPISID=a; __Secure-1PSID=b; OSID=c", "fetch /app: HTTP 302 -> accounts.google.com/ServiceLogin"},
++		{"限流", "https://www.google.com/sorry/index?continue=x", "SAPISID=a; __Secure-1PSID=b; OSID=c", "fetch /app: HTTP 302 -> www.google.com/sorry/index"},
++		{"缺 OSID 跳登录", "https://accounts.google.com/ServiceLogin?osid=1", "SAPISID=a; __Secure-1PSID=b", "fetch /app: HTTP 302 -> accounts.google.com/ServiceLogin (cookie 缺 OSID)"},
++	}
++	for _, c := range cases {
++		requests := 0
++		get := func(pageURL string, headers map[string]string, proxyURL string) (int, string, []byte, error) {
++			requests++
++			return http.StatusFound, c.location, nil, nil
++		}
++		_, err := fetchAppPageFrom("https://gemini.google.com/app", map[string]string{"Cookie": c.cookie}, c.cookie, "", get)
++		if err == nil {
++			t.Fatalf("%s: 跨站跳转应报错", c.name)
++		}
++		if err.Error() != c.want {
++			t.Errorf("%s: got %q want %q", c.name, err.Error(), c.want)
++		}
++		if requests != 1 {
++			t.Errorf("%s: 跨站跳转不该被跟随, requests=%d", c.name, requests)
++		}
++	}
++}
++
++// 同站跳转原地打转或来回跳时，到上限就停，不能无限请求。
++func TestFetchAppPageStopsAfterMaxRedirects(t *testing.T) {
++	requests := 0
++	get := func(pageURL string, headers map[string]string, proxyURL string) (int, string, []byte, error) {
++		requests++
++		if requests%2 == 1 {
++			return http.StatusFound, "https://gemini.google.com/app?hl=en-GB", nil, nil
++		}
++		return http.StatusFound, "https://gemini.google.com/app", nil, nil
++	}
++	_, err := fetchAppPageFrom("https://gemini.google.com/app", map[string]string{"Cookie": "SID=x"}, "SID=x", "", get)
++	if err == nil || !strings.Contains(err.Error(), "HTTP 302") {
++		t.Fatalf("跳转循环应报 302 错误, got %v", err)
++	}
++	if requests != appPageMaxRedirects+1 {
++		t.Fatalf("requests=%d want %d", requests, appPageMaxRedirects+1)
++	}
++}
++
++func TestSameHostAppRedirect(t *testing.T) {
++	current, _ := url.Parse("https://gemini.google.com/app")
++	if next, ok := sameHostAppRedirect(current, http.StatusFound, "https://gemini.google.com/app?hl=en-GB"); !ok || next.String() != "https://gemini.google.com/app?hl=en-GB" {
++		t.Errorf("同站绝对跳转: next=%v ok=%v", next, ok)
++	}
++	if next, ok := sameHostAppRedirect(current, http.StatusFound, "/app?hl=en-GB"); !ok || next.String() != "https://gemini.google.com/app?hl=en-GB" {
++		t.Errorf("同站相对跳转: next=%v ok=%v", next, ok)
++	}
++	for _, c := range []struct {
++		status   int
++		location string
++	}{
++		{http.StatusFound, ""},
++		{http.StatusFound, "https://gemini.google.com/app"},
++		{http.StatusFound, "https://accounts.google.com/ServiceLogin"},
++		{http.StatusFound, "http://gemini.google.com/app?hl=en-GB"},
++		{http.StatusFound, "//accounts.google.com/ServiceLogin"},
++		{http.StatusOK, "https://gemini.google.com/app?hl=en-GB"},
++		{http.StatusNotFound, "https://gemini.google.com/app?hl=en-GB"},
++	} {
++		if next, ok := sameHostAppRedirect(current, c.status, c.location); ok {
++			t.Errorf("不该跟随 status=%d location=%q -> %v", c.status, c.location, next)
++		}
++	}
++}
 diff --git a/internal/app/argon.go b/internal/app/argon.go
 new file mode 100644
 index 0000000..00f95b4
@@ -6903,7 +7044,7 @@ index ca498f6..cf98455 100644
  			return res, nil
  		}
 diff --git a/internal/app/xsrf.go b/internal/app/xsrf.go
-index b6ca9fe..5094634 100644
+index b6ca9fe..2c99f43 100644
 --- a/internal/app/xsrf.go
 +++ b/internal/app/xsrf.go
 @@ -40,25 +40,33 @@ type xsrfFlight struct {
@@ -7184,6 +7325,155 @@ index b6ca9fe..5094634 100644
  	if e.token != "" {
  		xsrfMu.Lock()
  		if xsrfGen == gen {
+@@ -253,23 +392,43 @@ func appPageHeaders() map[string]string {
+ 	}
+ }
+ 
+-// fetchAppPage 抓 gemini.google.com/app 的 HTML。
+-// 走跟主请求相同的出口：配了代理走 stdlib，没配走 tls-client，
+-// 免得页面里取到的 token 和后续请求来自两个不同 IP。
+-// cookie 传空串就是匿名抓（页面照样返回，只是没有登录态字段）。
+-// authuser>0 抓 /u/N/app，页面里的 token 才是第 N 个号的。
+-func fetchAppPage(cookie string, authuser int, proxyURL string) ([]byte, error) {
+-	pageURL := geminiBase(authuser) + "/app"
+-	headers := appPageHeaders()
+-	if cookie != "" {
+-		headers["Cookie"] = cookie
++// appPageMaxRedirects 是 GET /app 最多跟随的同站跳转次数。
++// 浏览器会自动跟随：Google 对部分已登录账号会把 /app 302 到 /app?hl=en-GB 这种
++// 带账号语言的同站地址（实测账号语言为 English (UK) 时必现，与出口地区、
++// Accept-Language 无关）。不跟随就会把这个 302 当成登录跳转。
++const appPageMaxRedirects = 4
++
++// sameHostAppRedirect 判断 GET /app 的响应是不是同站跳转，是则返回下一跳的 URL。
++// 跳 accounts.google.com（登录页）或 www.google.com/sorry（限流）都是跨站，仍然
++// 交给 appPageError 当错误处理；原地打转的同址跳转也不跟随，免得白费请求。
++func sameHostAppRedirect(current *url.URL, status int, location string) (*url.URL, bool) {
++	switch status {
++	case http.StatusMovedPermanently, http.StatusFound, http.StatusSeeOther, http.StatusTemporaryRedirect, http.StatusPermanentRedirect:
++	default:
++		return nil, false
++	}
++	if location == "" {
++		return nil, false
++	}
++	next, err := current.Parse(location)
++	if err != nil || next.Scheme != current.Scheme || next.Host != current.Host {
++		return nil, false
++	}
++	if next.String() == current.String() {
++		return nil, false
+ 	}
++	return next, true
++}
++
++// appPageFetcher 发一次 GET /app，返回状态码、Location 头和 200 时的响应体。
++type appPageFetcher func(pageURL string, headers map[string]string, proxyURL string) (status int, location string, body []byte, err error)
+ 
+-	var body []byte
++// fetchAppPageOnce 用当前出口发一次 GET，不跟随重定向（302 本身是诊断信号）。
++func fetchAppPageOnce(pageURL string, headers map[string]string, proxyURL string) (int, string, []byte, error) {
+ 	if proxyURL != "" {
+ 		req, err := http.NewRequest("GET", pageURL, nil)
+ 		if err != nil {
+-			return nil, err
++			return 0, "", nil, err
+ 		}
+ 		applyChromeHeaders(req)
+ 		for k, v := range headers {
+@@ -277,39 +436,69 @@ func fetchAppPage(cookie string, authuser int, proxyURL string) ([]byte, error)
+ 		}
+ 		resp, err := getStdlibClient(proxyURL).Do(req)
+ 		if err != nil {
+-			return nil, err
++			return 0, "", nil, err
+ 		}
+ 		defer resp.Body.Close()
+ 		if resp.StatusCode != 200 {
+-			return nil, appPageError(resp.StatusCode, resp.Header.Get("Location"), cookie)
+-		}
+-		body, err = io.ReadAll(resp.Body)
+-		if err != nil {
+-			return nil, err
+-		}
+-	} else {
+-		req, err := fhttp.NewRequest("GET", pageURL, nil)
+-		if err != nil {
+-			return nil, err
+-		}
+-		applyBrowserFHeaders(req)
+-		for k, v := range headers {
+-			req.Header.Set(k, v)
++			return resp.StatusCode, resp.Header.Get("Location"), nil, nil
+ 		}
+-		resp, err := getTLSClient().Do(req)
++		body, err := io.ReadAll(resp.Body)
++		return resp.StatusCode, "", body, err
++	}
++	req, err := fhttp.NewRequest("GET", pageURL, nil)
++	if err != nil {
++		return 0, "", nil, err
++	}
++	applyBrowserFHeaders(req)
++	for k, v := range headers {
++		req.Header.Set(k, v)
++	}
++	resp, err := getTLSClient().Do(req)
++	if err != nil {
++		return 0, "", nil, err
++	}
++	defer resp.Body.Close()
++	if resp.StatusCode != 200 {
++		return resp.StatusCode, resp.Header.Get("Location"), nil, nil
++	}
++	body, err := io.ReadAll(resp.Body)
++	return resp.StatusCode, "", body, err
++}
++
++// fetchAppPageFrom 抓取 pageURL，像浏览器一样跟随同站跳转（见 sameHostAppRedirect），
++// 跨站跳转和其余非 200 响应仍按 appPageError 报错。get 可替换，便于测试。
++func fetchAppPageFrom(pageURL string, headers map[string]string, cookie, proxyURL string, get appPageFetcher) ([]byte, error) {
++	current, err := url.Parse(pageURL)
++	if err != nil {
++		return nil, err
++	}
++	for hop := 0; ; hop++ {
++		status, location, body, err := get(current.String(), headers, proxyURL)
+ 		if err != nil {
+ 			return nil, err
+ 		}
+-		defer resp.Body.Close()
+-		if resp.StatusCode != 200 {
+-			return nil, appPageError(resp.StatusCode, resp.Header.Get("Location"), cookie)
++		if status == 200 {
++			return body, nil
+ 		}
+-		body, err = io.ReadAll(resp.Body)
+-		if err != nil {
+-			return nil, err
++		if next, ok := sameHostAppRedirect(current, status, location); ok && hop < appPageMaxRedirects {
++			current = next
++			continue
+ 		}
++		return nil, appPageError(status, location, cookie)
++	}
++}
++
++// fetchAppPage 抓 gemini.google.com/app 的 HTML。
++// 走跟主请求相同的出口：配了代理走 stdlib，没配走 tls-client，
++// 免得页面里取到的 token 和后续请求来自两个不同 IP。
++// cookie 传空串就是匿名抓（页面照样返回，只是没有登录态字段）。
++// authuser>0 抓 /u/N/app，页面里的 token 才是第 N 个号的。
++func fetchAppPage(cookie string, authuser int, proxyURL string) ([]byte, error) {
++	headers := appPageHeaders()
++	if cookie != "" {
++		headers["Cookie"] = cookie
+ 	}
+-	return body, nil
++	return fetchAppPageFrom(geminiBase(authuser)+"/app", headers, cookie, proxyURL, fetchAppPageOnce)
+ }
+ 
+ // fetchAppTokens 抓 /app 取三个 token；带 cookie 却没有 SNlM0e = cookie 已失效被当成匿名，报错。
 diff --git a/internal/app/xsrf_refresh_test.go b/internal/app/xsrf_refresh_test.go
 index 5bf65f1..cdbf507 100644
 --- a/internal/app/xsrf_refresh_test.go

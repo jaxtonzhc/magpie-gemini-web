@@ -1,17 +1,17 @@
 {
   "name": "magpie-gemini-web",
-  "version": "0.21.9",
+  "version": "0.21.10",
   "description": "Google AI Studio and Gemini Web provider for Magpie (Gemini 4 Carbon / Hydrogen / Argon, Nano Banana image generation, Deep Research), backed by AIStudio2API and gemini-web2api-go",
   "type": "module",
   "main": "./index.mjs",
   "exports": "./index.mjs",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/501NoClue/magpie-gemini-web.git"
+    "url": "git+https://github.com/jaxtonzhc/magpie-gemini-web.git"
   },
-  "homepage": "https://github.com/501NoClue/magpie-gemini-web#readme",
+  "homepage": "https://github.com/jaxtonzhc/magpie-gemini-web#readme",
   "bugs": {
-    "url": "https://github.com/501NoClue/magpie-gemini-web/issues"
+    "url": "https://github.com/jaxtonzhc/magpie-gemini-web/issues"
   },
   "publishConfig": {
     "access": "public",
